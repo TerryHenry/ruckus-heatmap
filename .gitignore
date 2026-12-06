@@ -1,0 +1,5 @@
+node_modules/
+dist/
+native/WifiScan.app/
+.DS_Store
+*.log

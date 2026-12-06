@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>com.terryhenry.ruckusheatmap.wifihelper</string>
+  <key>CFBundleName</key><string>RUCKUS Heatmap WiFi Helper</string>
+  <key>CFBundleExecutable</key><string>wifiscan</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSUIElement</key><true/>
+  <key>NSLocationUsageDescription</key><string>RUCKUS Heatmap reads nearby Wi-Fi access points (names and signal) from this Mac's radio to build your coverage survey. Location is never read or stored.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>RUCKUS Heatmap reads nearby Wi-Fi access points (names and signal) from this Mac's radio to build your coverage survey. Location is never read or stored.</string>
+</dict></plist>

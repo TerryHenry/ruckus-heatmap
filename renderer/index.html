@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>RUCKUS Heatmap</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div><h1>Heatmap</h1><span class="sub">Post-deployment Wi-Fi survey</span></div>
+      <button id="btn-settings" class="icon" title="RUCKUS One connection settings" aria-label="Settings">⚙</button>
+    </header>
+
+    <section>
+      <h2>1 · Floor plan</h2>
+      <label>Venue<select id="sel-venue"><option value="">— connect to RUCKUS One —</option></select></label>
+      <label>Floor plan<select id="sel-plan" disabled><option value="">—</option></select></label>
+      <div class="row">
+        <button id="btn-local" class="ghost">Use local image…</button>
+        <button id="btn-demo" class="ghost">Try demo</button>
+      </div>
+      <div class="row"><button id="btn-geo" class="ghost" title="Read-only: shows the GPS / AFC coordinates RUCKUS One holds for your APs and how well they match this plan">Check AP locations</button></div>
+      <p id="plan-note" class="note"></p>
+      <div class="scalebox">
+        <div class="row"><span id="scale-readout" class="note"></span><button id="btn-scale" class="ghost" title="Click two points a known distance apart on the plan">Set scale</button></div>
+        <p class="note">The scale is used by Walk a line (dot spacing), the predicted layers.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>2 · Survey</h2>
+      <div class="seg" role="radiogroup" aria-label="Signal source">
+        <label><input type="radio" name="src" value="scan" checked><span>My radio</span></label>
+        <label><input type="radio" name="src" value="live"><span>R1 client</span></label>
+        <label><input type="radio" name="src" value="manual"><span>Manual</span></label>
+      </div>
+      <div id="scan-box">
+        <div id="scan-status" class="readout">Starting Wi-Fi scanner…</div>
+        <label>Count signal from
+          <select id="sel-count"></select>
+        </label>
+        <label>Scans averaged per point
+          <select id="sel-samples"><option value="1">1 (fastest)</option><option value="3" selected>3 (steadier)</option><option value="5">5 (steadiest)</option></select>
+        </label>
+        <div id="scan-list" class="scanlist"></div>
+        <div class="row"><button id="btn-allaps" class="ghost">All APs I can hear…</button><button id="btn-spec2" class="ghost">Channels…</button></div>
+      </div>
+      <div id="live-box" hidden>
+        <input id="client-filter" type="search" placeholder="Find my device (name, MAC, IP)…" autocomplete="off">
+        <select id="sel-client" size="4"></select>
+        <div class="row"><button id="btn-clients" class="ghost">Refresh clients</button></div>
+        <div id="readout" class="readout">Pick the device you’re carrying.</div>
+      </div>
+      <div id="manual-box" hidden>
+        <label>Signal at this spot (dBm)<input id="manual-dbm" type="number" min="-100" max="-20" step="1" value="-65"></label>
+      </div>
+      <label>Device you’re surveying with
+        <select id="sel-survey-dev"></select>
+      </label>
+      <button id="btn-survey" class="primary">▶ Start surveying</button>
+      <p class="note" id="survey-help">Turn on, then click the plan where you’re standing. Each click records one point.</p>
+    </section>
+
+    <section>
+      <h2>3 · View as</h2>
+      <label>Client device type
+        <select id="sel-view-dev"></select>
+      </label>
+      <p id="dev-hint" class="note"></p>
+      <label>Layer
+        <select id="sel-layer">
+          <option value="measured">Measured signal</option>
+          <option value="blend">Measured + predicted fill</option>
+          <option value="predicted">Predicted from AP positions</option>
+          <option value="ap">Serving AP (by color)</option>
+        </select>
+      </label>
+      <label>Reach <output id="o-reach"></output><input id="rng-reach" type="range" min="4" max="35" value="14"></label>
+      <label>Opacity <output id="o-opacity"></output><input id="rng-opacity" type="range" min="15" max="100" value="72"></label>
+      <div id="env-box">
+        <label>Environment (prediction only)<select id="sel-env"></select></label>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="chk-banded"> Banded colors</label>
+        <label><input type="checkbox" id="chk-aps" checked> APs</label>
+        <label><input type="checkbox" id="chk-points" checked> Points</label>
+        <label><input type="checkbox" id="chk-labels" checked> Labels</label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Coverage</h2>
+      <div id="legend"></div>
+      <div id="stats"></div>
+      <div id="weak"></div>
+      <div class="row">
+        <button id="btn-png" class="ghost">Export PNG</button>
+        <button id="btn-csv" class="ghost">Export CSV</button>
+      </div>
+    </section>
+  </aside>
+
+  <main id="stage" tabindex="0" aria-label="Floor plan">
+    <div id="plan" hidden>
+      <img id="plan-img" alt="Floor plan" draggable="false">
+      <canvas id="heat"></canvas>
+      <svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="empty">
+      <h2>Load a floor plan to begin</h2>
+      <p>Connect to RUCKUS One in <b>⚙ Settings</b>, pick a venue and floor plan, then walk the site and click where you stand.<br>No credentials yet? <b>Try demo</b> loads a sample building.</p>
+    </div>
+    <div id="toolbar" role="toolbar" aria-label="Map controls">
+      <div class="seg bands" role="radiogroup" aria-label="Band">
+        <button data-band="" class="on" aria-pressed="true">All</button>
+        <button data-band="2.4" aria-pressed="false">2.4 GHz</button>
+        <button data-band="5" aria-pressed="false">5 GHz</button>
+        <button data-band="6" aria-pressed="false">6 GHz</button>
+      </div>
+      <div class="tb-row">
+        <select id="sel-ap" aria-label="Show one AP" title="Show only one AP's coverage (needs points surveyed with My radio)"><option value="">All APs (strongest)</option></select>
+        <button id="btn-dots" aria-pressed="true" title="Show or hide the survey dots (D)">● Dots</button>
+      </div>
+      <div class="tb-actions">
+        <button id="btn-spec" title="Wi-Fi analyzer: spectrum, channel congestion and every AP this computer can hear">📡 Spectrum</button>
+        <button id="btn-walk" title="Walk a straight path and let the app place the dots (W)">🚶 Walk a line</button>
+        <button id="btn-undo" title="Remove the last dot, or the whole last walk (⌘Z)">↶ Remove last</button>
+        <button id="btn-clear" class="danger" title="Delete every dot on this floor plan">✕ Start over</button>
+      </div>
+    </div>
+    <div id="walkbar" hidden role="status">
+      <div id="walk-text"></div>
+      <div class="row">
+        <label id="walk-space-l">Dot every <select id="walk-space"><option value="1">1 m</option><option value="2" selected>2 m</option><option value="4">4 m</option></select></label>
+        <button id="walk-go" class="primary"></button>
+        <button id="walk-redo" class="ghost">Redo line</button>
+        <button id="walk-cancel" class="ghost">Cancel</button>
+      </div>
+    </div>
+    <div id="mode-badge" hidden>SURVEY MODE · click to record a point</div>
+    <div id="zoom">
+      <button id="z-in" aria-label="Zoom in">＋</button>
+      <button id="z-out" aria-label="Zoom out">－</button>
+      <button id="z-fit" aria-label="Fit to window">⤢</button>
+    </div>
+    <div id="tip" hidden></div>
+    <div id="status" role="status"></div>
+  </main>
+</div>
+
+<dialog id="dlg-settings">
+  <form method="dialog" id="form-settings">
+    <h3>RUCKUS One connection</h3>
+    <p class="note">Create an application token under Administration → Account Management → Settings → Application Tokens. Read-only access is enough — this app never writes to your tenant.</p>
+    <label>Region<select name="region"></select></label>
+    <label>Tenant ID<input name="tenantId" autocomplete="off" spellcheck="false"></label>
+    <label>Client ID<input name="clientId" autocomplete="off" spellcheck="false"></label>
+    <label>Client secret<input name="clientSecret" type="password" autocomplete="off" placeholder=""></label>
+    <p id="settings-msg" class="note" role="status"></p>
+    <div class="row end">
+      <button value="cancel" class="ghost" formnovalidate>Close</button>
+      <button id="btn-save-settings" class="primary" value="default">Save &amp; connect</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-spec" class="xl">
+  <div class="spec-head">
+    <h3>Wi-Fi analyzer</h3>
+    <div class="tabs" role="tablist" aria-label="View">
+      <button data-tab="spectrum" role="tab">Spectrum</button><button data-tab="channels" role="tab">Channels</button><button data-tab="aps" role="tab">All APs</button>
+    </div>
+    <div class="tabs bandtabs" id="spec-bands" role="tablist" aria-label="Band"></div>
+    <label class="inl"><input type="checkbox" id="spec-mine"> Only my RUCKUS APs</label>
+    <label class="inl"><input type="checkbox" id="spec-hold"> Max hold</label>
+    <button id="spec-pause" class="ghost">Pause</button>
+    <button id="spec-report" class="ghost" title="Standalone HTML report: charts for every band, channel congestion, all networks heard (opens in any browser; print to PDF)">Save report</button>
+    <button id="spec-png" class="ghost" title="PNG picture of the current spectrum chart">Save image</button>
+    <button id="spec-close" class="primary" style="width:auto">Close</button>
+  </div>
+  <div id="spec-status" class="note"></div>
+  <section id="spec-spectrum"><div id="spec-chart" class="specchart"></div><p class="note">Shaded shapes are the Wi-Fi networks this computer hears: position = channel, width = channel width, height = signal. Blue-outlined are your RUCKUS APs; gray are others; the dashed orange line is the radio’s noise floor. <b>Wi-Fi only</b> — a Mac can’t see non-Wi-Fi interference (microwaves, Bluetooth, cordless phones).</p></section>
+  <section id="spec-channels" hidden><div id="spec-reco" class="verdict"></div><div class="tablewrap"><table id="spec-ch-table"><thead><tr><th>Channel</th><th>MHz</th><th>Networks</th><th>Mine</th><th>Strongest</th><th>Congestion</th></tr></thead><tbody></tbody></table></div><p class="note">Congestion adds the power of every network whose channel overlaps this one. Lower is quieter. On 2.4 GHz only channels 1, 6 and 11 are suggested (the others overlap each other).</p></section>
+  <section id="spec-aps" hidden><div class="row"><input id="spec-filter" type="search" placeholder="Filter by name, SSID, BSSID, channel…" style="flex:1"><button id="spec-csv" class="ghost">Export CSV</button></div><div class="tablewrap tall"><table id="spec-ap-table"><thead><tr><th>SSID</th><th>AP</th><th>BSSID</th><th>Band</th><th>Ch</th><th>Width</th><th>dBm</th></tr></thead><tbody></tbody></table></div><div id="spec-count" class="note"></div></section>
+</dialog>
+
+<dialog id="dlg-geo" class="wide">
+  <h3>AP location check</h3>
+  <div id="geo-verdict" class="verdict" role="status"></div>
+  <div id="geo-stats" class="note"></div>
+  <div class="tablewrap"><table id="geo-table"><thead><tr><th>AP</th><th>Source</th><th>Latitude</th><th>Longitude</th><th>±m</th><th>Fit to plan</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">Read-only. “Fit to plan” is how far each AP’s coordinates land from where you placed it on this floor plan, after the best rotation + shift (plan scale trusted). Needs ≥ 3 APs with distinct coordinates.</p>
+  <div class="row end"><button id="geo-csv" class="ghost">Export CSV</button><button id="geo-diag" class="ghost" title="Saves what RUCKUS One returned for each call (field names and the geo values of the first AP)">Save diagnostic</button><button id="geo-close" class="primary" style="width:auto">Close</button></div>
+</dialog>
+
+<dialog id="dlg-scale">
+  <form method="dialog" id="form-scale">
+    <h3>Set scale</h3>
+    <p class="note" id="scale-help">Click two points on the plan whose real distance you know (a long wall or hallway works well).</p>
+    <div class="row">
+      <label class="grow">Distance<input id="scale-dist" type="number" min="0.1" step="0.1" value="10"></label>
+      <label>Unit<select id="scale-unit"><option value="ft">feet</option><option value="m">meters</option></select></label>
+    </div>
+    <div class="row end">
+      <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+      <button id="btn-scale-ok" class="primary" value="default">Apply</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="heat.js"></script>
+<script src="geo.js"></script>
+<script src="spectrum.js"></script>
+<script src="demo.js"></script>
+<script src="api-fallback.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

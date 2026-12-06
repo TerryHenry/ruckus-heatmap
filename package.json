@@ -1,0 +1,81 @@
+{
+  "name": "ruckus-heatmap",
+  "productName": "RUCKUS Heatmap",
+  "version": "0.1.1",
+  "description": "Post-deployment Wi-Fi survey: pulls floor plans and AP positions from RUCKUS One, lets you walk the site clicking spots, and renders a per-device-type signal heat map.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/heat.test.js && node scripts/geo.test.js && node scripts/spectrum.test.js && node scripts/wifiscan-win.test.js && node scripts/r1.test.js",
+    "postinstall": "node scripts/postinstall.js",
+    "build:helper": "sh scripts/build-wifi-helper.sh",
+    "dev:web": "node scripts/dev-server.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "author": "Terry Henry",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "44.4.5",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.terryhenry.ruckusheatmap",
+    "productName": "RUCKUS Heatmap",
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extraResources": [
+        {
+          "from": "native/WifiScan.app",
+          "to": "WifiScan.app"
+        }
+      ]
+    },
+    "artifactName": "RUCKUS-Heatmap-${version}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "RUCKUS-Heatmap-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TerryHenry/ruckus-heatmap.git"
+  }
+}
